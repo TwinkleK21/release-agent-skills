@@ -1,0 +1,38 @@
+{
+  "team": "orbit-checkout",
+  "description": "Fictional team used to demo releaseflow. Every command calls fake_step.py.",
+  "state_dir": ".releaseflow",
+  "defaults": { "timeout_seconds": 600, "retries": 1, "retry_delay_seconds": 1 },
+  "rollout": {
+    "regions": [
+      "fic-west-1a", "fic-west-2b", "fic-east-1a", "fic-east-2c",
+      "fic-central-1a", "fic-north-1b", "fic-south-1a", "fic-apac-1a"
+    ],
+    "waves": [1, 2, 4],
+    "health_check": "python3 fake_step.py health {release} {region}",
+    "health_retries": 2,
+    "health_retry_delay_seconds": 1,
+    "health_timeout_seconds": 60,
+    "rollback": "python3 fake_step.py rollback {release} {region}",
+    "pause_after_each_wave": false
+  },
+  "phases": [
+    { "name": "preflight", "command": "python3 fake_step.py preflight {release}",
+      "gates": ["python3 fake_step.py check-oncall-present {release}"] },
+    { "name": "branch_cut", "command": "python3 fake_step.py branch-cut {release}" },
+    { "name": "code_freeze", "command": "python3 fake_step.py code-freeze {release}" },
+    { "name": "build", "command": "python3 fake_step.py build {release}", "timeout_seconds": 1800 },
+    { "name": "perf_test", "command": "python3 fake_step.py perf_test {release}",
+      "gates": ["python3 fake_step.py check-p99-under-budget {release}"] },
+    { "name": "deploy_lower_envs", "command": "python3 fake_step.py deploy {release} {target}",
+      "targets": ["dev", "test", "stage"] },
+    { "name": "integration_tests", "command": "python3 fake_step.py integration-tests {release}",
+      "retries": 2 },
+    { "name": "canary", "command": "python3 fake_step.py canary {release}",
+      "gates": ["python3 fake_step.py check-canary-error-rate {release}"] },
+    { "name": "prod_first", "type": "prod_first", "approval": true,
+      "command": "python3 fake_step.py deploy {release} {region}" },
+    { "name": "progressive_rollout", "type": "rollout", "approval": true,
+      "command": "python3 fake_step.py deploy {release} {region}" }
+  ]
+}
